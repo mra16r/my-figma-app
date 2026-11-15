@@ -7,6 +7,7 @@ import {
   exportToSvg,
   getNonDeletedElements,
   getSceneVersion,
+  mutateElement,
   restoreElements,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/excalidraw";
@@ -36,6 +37,7 @@ import {
 import { renameNode } from "../../storage/library";
 import { useAutoStyles } from "./autoStyle";
 import { CanvasOverlay, STICKY_SIZE, useArrowCursor, useDotGrid } from "./CanvasFeel";
+import "./boxSelect"; // the selection box picks what it touches
 import "./clipboard"; // copy gives the real text
 import "./imageDrop"; // dropping several images places them all
 import { SectionLayer, withSectionBackgrounds } from "./SectionLayer";
@@ -88,6 +90,11 @@ const DEFAULT_STYLE: Partial<AppState> = {
   // (hold Ctrl to place freely; Alt+S turns it off until the board is opened again).
   objectsSnapModeEnabled: true,
 };
+
+/** Clicking (not dragging) with the rectangle, ellipse or diamond tool places one this big. */
+const DEFAULT_SHAPE_SIZE = 120;
+/** A drag smaller than this on screen counts as a click. */
+const CLICK_MAX_PX = 6;
 
 /** Text typed into a sticky note starts at Medium (the patched Excalidraw asks for it). */
 const STICKY_TEXT_SIZE = 24;
@@ -664,6 +671,26 @@ export default function BoardView({ board, location, hasThumbnail, content, imag
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
       selectTool(api, "selection");
+    });
+  }, [api]);
+
+  // ---- Click with a shape tool: a shape of the default size, centered there (drag to size it) ----
+  useEffect(() => {
+    if (!api) return;
+    return api.onPointerUp((tool, state) => {
+      if (tool.type !== "rectangle" && tool.type !== "ellipse" && tool.type !== "diamond") return;
+      const s = api.getAppState();
+      const drawn = s.newElement;
+      if (!drawn || drawn.type !== tool.type) return;
+      if (Math.max(drawn.width, drawn.height) * s.zoom.value >= CLICK_MAX_PX) return; // dragged to size
+      // Sized in place before Excalidraw finishes the shape (it drops shapes with no size),
+      // so it then selects it and goes back to the move tool, as after a drag.
+      mutateElement(drawn, {
+        x: state.origin.x - DEFAULT_SHAPE_SIZE / 2,
+        y: state.origin.y - DEFAULT_SHAPE_SIZE / 2,
+        width: DEFAULT_SHAPE_SIZE,
+        height: DEFAULT_SHAPE_SIZE,
+      });
     });
   }, [api]);
 

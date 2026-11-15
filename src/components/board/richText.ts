@@ -783,7 +783,9 @@ class RichTextEditor extends HTMLElement {
     if (this.start === this.end) return;
     event.preventDefault();
     event.clipboardData?.setData("text/plain", this.value.slice(this.start, this.end));
-    // (cut then removes it through beforeinput "deleteByCut")
+    // Cancelling the event also cancels the browser's own removal (no "deleteByCut"
+    // comes), so cut removes the letters here.
+    if (event.type === "cut") this.replace(this.start, this.end, "");
   };
 
   private replace(a: number, b: number, insert: string) {

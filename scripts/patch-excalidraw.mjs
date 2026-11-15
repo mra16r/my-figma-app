@@ -31,6 +31,8 @@
 //     src/components/board/imageDrop.ts); Excalidraw only takes the first file.
 // 15. Clicking inside a section picks what's there (an image, a shape) before the
 //     section itself.
+// 16. The selection box picks everything it touches, like Figma (sections still
+//     need to be fully inside it).
 // Each change is an exact text replacement; if Excalidraw changes, this stops
 // with a clear message instead of silently doing nothing. Changes already in
 // place are skipped, so new ones can be added to an installed copy.
@@ -97,6 +99,12 @@ const SIZE_OF = (v) => `parseFloat((${v}.match(/([\\d.]+)px/) || [])[1] ?? ${v})
 //     click on the section (and sections sit above what's in them). Sections now come
 //     last: what's under the pointer inside them is picked first.
 const IS_FRAME = (v) => `(${v}.type==="frame"||${v}.type==="magicframe")`;
+
+// Box selection picks what the box touches (__mfaBoxTouches, see
+// src/components/board/boxSelect.ts); undefined (sections) falls back to Excalidraw's
+// "fully inside". Only for the selection box: Excalidraw also uses the same function
+// to tell what's inside a section, which stays as it is.
+const BOX_TOUCH = (on, el, box) => `(${on}?globalThis.__mfaBoxTouches?.(${el},${box}):void 0)`;
 
 const HANDLES_DEV = (width) =>
   `      context.lineWidth = ${width} / appState.zoom.value;\n      if (renderConfig.selectionColor) {\n        context.strokeStyle = renderConfig.selectionColor;\n      }\n      if (key === "rotation") {`;
@@ -173,6 +181,11 @@ const patches = [
         "vK=async(e,t=!1)=>{let n=await j7(e,t);",
         "vK=async(e,t=!1)=>{let __b=globalThis.__mfaPasteData?.(e,t);if(__b)return __b;let n=await j7(e,t);",
       ],
+      ["ui=(e,t,n,r=!0)=>{let[o,i,a,s]=C(t,n)", "ui=(e,t,n,r=!0,__t=!1)=>{let[o,i,a,s]=C(t,n)"],
+      [
+        'return c.locked===!1&&c.type!=="selection"&&!Ne(c)&&o<=l&&i<=U&&a>=p&&s>=m})',
+        `return c.locked===!1&&c.type!=="selection"&&!Ne(c)&&(${BOX_TOUCH("__t", "c", "[o,i,a,s]")}??(o<=l&&i<=U&&a>=p&&s>=m))})`,
+      ],
     ],
   },
   {
@@ -205,6 +218,10 @@ const patches = [
       [
         ".filter(c=>Qr(c)?(a.push(c),!1):!0).concat(a)}getElementHitThreshold(){",
         `.filter(c=>Qr(c)?(a.push(c),!1):!0).concat(a).sort((c,m)=>${IS_FRAME("m")}-${IS_FRAME("c")})}getElementHitThreshold(){`,
+      ],
+      [
+        "zE(p,this.state.selectionElement,this.scene.getNonDeletedElementsMap(),!1)",
+        "zE(p,this.state.selectionElement,this.scene.getNonDeletedElementsMap(),!1,!0)",
       ],
     ],
   },
@@ -290,6 +307,14 @@ const patches = [
         "var parseClipboard = async (event, isPlainPaste = false) => {\n",
         "var parseClipboard = async (event, isPlainPaste = false) => {\n  const __board = globalThis.__mfaPasteData?.(event, isPlainPaste);\n  if (__board) return __board;\n",
       ],
+      [
+        "var getElementsWithinSelection = (elements, selection, elementsMap, excludeElementsInFrames = true) => {",
+        "var getElementsWithinSelection = (elements, selection, elementsMap, excludeElementsInFrames = true, __touch = false) => {",
+      ],
+      [
+        '    return element.locked === false && element.type !== "selection" && !isBoundToContainer(element) && selectionX1 <= elementX1 && selectionY1 <= elementY1 && selectionX2 >= elementX2 && selectionY2 >= elementY2;',
+        `    return element.locked === false && element.type !== "selection" && !isBoundToContainer(element) && (${BOX_TOUCH("__touch", "element", "[selectionX1, selectionY1, selectionX2, selectionY2]")} ?? (selectionX1 <= elementX1 && selectionY1 <= elementY1 && selectionX2 >= elementX2 && selectionY2 >= elementY2));`,
+      ],
     ],
   },
   {
@@ -328,6 +353,10 @@ const patches = [
       [
         "    }).concat(iframeLikes);\n    return elements;\n  }\n  getElementHitThreshold() {",
         `    }).concat(iframeLikes);\n    elements.sort((a, b) => ${IS_FRAME("b")} - ${IS_FRAME("a")});\n    return elements;\n  }\n  getElementHitThreshold() {`,
+      ],
+      [
+        "this.state.selectionElement ? getElementsWithinSelection(\n            elements,\n            this.state.selectionElement,\n            this.scene.getNonDeletedElementsMap(),\n            false\n          )",
+        "this.state.selectionElement ? getElementsWithinSelection(\n            elements,\n            this.state.selectionElement,\n            this.scene.getNonDeletedElementsMap(),\n            false,\n            true\n          )",
       ],
     ],
   },

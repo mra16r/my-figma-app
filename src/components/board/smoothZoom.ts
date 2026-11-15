@@ -74,7 +74,10 @@ export function glideZoom(api: ExcalidrawImperativeAPI, target: number, x: numbe
   requestAnimationFrame(step);
 }
 
-/** Excalidraw's step for one wheel event (so it zooms as far as before). */
+/** Share of Excalidraw's zoom step a mouse wheel click gets. */
+const WHEEL_SENSITIVITY = 0.5;
+
+/** Excalidraw's step for one wheel event. */
 function wheelStep(zoom: number, deltaY: number): number {
   const sign = Math.sign(deltaY);
   const abs = Math.abs(deltaY);
@@ -97,8 +100,11 @@ export function useSmoothWheelZoom(api: ExcalidrawImperativeAPI | null, root: HT
       if (!deltaY) return;
       const s = api.getAppState();
       // Mouse wheels move in big clicks; trackpads in many small steps.
-      const ms = Math.abs(deltaY) >= 40 ? GLIDE_MS : PINCH_MS;
-      glideZoom(api, wheelStep(zoomTarget(api), deltaY), e.clientX - s.offsetLeft, e.clientY - s.offsetTop, ms);
+      const isWheel = Math.abs(deltaY) >= 40;
+      const from = zoomTarget(api);
+      // A wheel click zooms half as far as Excalidraw's step (it felt too jumpy); pinch is unchanged.
+      const to = from + (wheelStep(from, deltaY) - from) * (isWheel ? WHEEL_SENSITIVITY : 1);
+      glideZoom(api, to, e.clientX - s.offsetLeft, e.clientY - s.offsetTop, isWheel ? GLIDE_MS : PINCH_MS);
     };
     root.addEventListener("wheel", onWheel, { capture: true, passive: false });
     return () => root.removeEventListener("wheel", onWheel, { capture: true });
