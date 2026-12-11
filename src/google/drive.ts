@@ -183,11 +183,15 @@ export async function createFolder(
   return res.json();
 }
 
-/** Creates a file with metadata and content in one request. */
-export async function createFile(
-  metadata: { name: string; mimeType: string; parents: string[]; appProperties: Record<string, string> },
-  content: Blob | string,
-): Promise<DriveFile> {
+type NewFile = { name: string; mimeType: string; parents: string[]; appProperties: Record<string, string> };
+
+/** Drive takes files up to this size in one request; bigger ones (full-size images) go up in two. */
+const ONE_REQUEST_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Creates a file with metadata and content. */
+export async function createFile(metadata: NewFile, content: Blob | string): Promise<DriveFile> {
+  const size = typeof content === "string" ? new Blob([content]).size : content.size;
+  if (size > ONE_REQUEST_MAX_BYTES) return createLargeFile(metadata, content);
   const boundary = `mfa-${crypto.randomUUID()}`;
   const body = new Blob([
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
@@ -200,6 +204,23 @@ export async function createFile(
     method: "POST",
     headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
     body,
+  });
+  return res.json();
+}
+
+/** A resumable upload: the metadata first, then the content to the address Drive gives back. */
+async function createLargeFile(metadata: NewFile, content: Blob | string): Promise<DriveFile> {
+  const start = await driveFetch(`${UPLOAD}/files?uploadType=resumable&fields=${FILE_FIELDS}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": metadata.mimeType },
+    body: JSON.stringify(metadata),
+  });
+  const session = start.headers.get("Location");
+  if (!session) throw new Error("Google Drive error: no upload address for a large file");
+  const res = await driveFetch(session, {
+    method: "PUT",
+    headers: { "Content-Type": metadata.mimeType },
+    body: content,
   });
   return res.json();
 }

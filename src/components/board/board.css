@@ -1548,3 +1548,11 @@ mfa-rich-text > div {
 .fx-link-remove:hover {
   background: var(--fx-dark-hover) !important;
 }
+
+/* Over the words of a link (links.ts): a hand, or the text cursor while Ctrl is held. */
+.fx-board .excalidraw canvas.interactive.fx-link-hover {
+  cursor: pointer !important;
+}
+.fx-board .excalidraw canvas.interactive.fx-link-hover.fx-link-edit {
+  cursor: text !important;
+}

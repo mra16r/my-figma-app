@@ -14,6 +14,7 @@
 
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { inkElement } from "./darkInk";
+import { isLinkText, LINK_PASTE_EVENT, linkFromText, type LinkPasteDetail } from "./links";
 
 type TextEl = ExcalidrawElement & {
   type: "text";
@@ -344,7 +345,13 @@ const piecesOf = (element: ExcalidrawElement, index: number, count: number): Pie
   return Array.isArray(all) && all.length === count && Array.isArray(all[index]) ? (all[index] as Piece[]) : null;
 };
 
-/** Draws one line piece by piece (canvas). Returns false for plain lines. */
+/** A drawn line of a plain text (the pieces of a link are drawn here too, to underline them). */
+const plainLine = (element: ExcalidrawElement, index: number): Piece[] => {
+  const line = ((element as TextEl).text ?? "").replace(/\r\n?/g, "\n").split("\n")[index] ?? "";
+  return line ? [[line, legacyFlags(element.customData)]] : [];
+};
+
+/** Draws one line piece by piece (canvas), underlined for a link. Returns false for plain lines. */
 function drawRuns(
   ctx: CanvasRenderingContext2D,
   element: ExcalidrawElement & { textAlign?: string },
@@ -355,7 +362,8 @@ function drawRuns(
   size: number,
   font: (el: object) => string,
 ): boolean {
-  const pieces = piecesOf(element, index, count);
+  const link = isLinkText(element);
+  const pieces = piecesOf(element, index, count) ?? (link ? plainLine(element, index) : null);
   if (!pieces) return false;
   ctx.save();
   ctx.textAlign = "left";
@@ -370,22 +378,28 @@ function drawRuns(
     ctx.font = fonts[k];
     ctx.fillText(t, at, y);
     if (f & STRIKE) ctx.fillRect(at, y - size * 0.3, widths[k], Math.max(1, size / 14));
+    if (link) ctx.fillRect(at, y + size * 0.12, widths[k], Math.max(1, size / 16));
     at += widths[k];
   });
   ctx.restore();
   return true;
 }
 
-/** Writes one line piece by piece (SVG export). Returns false for plain lines. */
+/** Writes one line piece by piece (SVG export), underlined for a link. Returns false for plain lines. */
 function svgRuns(node: SVGTextElement, element: ExcalidrawElement, index: number, count: number): boolean {
+  const link = isLinkText(element);
   const pieces = piecesOf(element, index, count);
-  if (!pieces) return false;
+  if (!pieces) {
+    if (link) node.setAttribute("text-decoration", "underline");
+    return false;
+  }
   node.textContent = "";
   for (const [t, f] of pieces) {
     const span = node.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "tspan");
     span.textContent = t;
     if (f & BOLD) span.setAttribute("font-weight", "bold");
-    if (f & STRIKE) span.setAttribute("text-decoration", "line-through");
+    const lines = [f & STRIKE ? "line-through" : "", link ? "underline" : ""].filter(Boolean).join(" ");
+    if (lines) span.setAttribute("text-decoration", lines);
     node.appendChild(span);
   }
   return true;
@@ -689,9 +703,19 @@ class RichTextEditor extends HTMLElement {
     const col = a - this.paraStart(line);
     const inList = a === b && this.paras[line].startsWith(BULLET) && col >= BULLET.length;
     switch (e.inputType) {
+      case "insertFromPaste": {
+        const pasted = text();
+        this.replace(a, b, pasted);
+        // A web address pasted on its own makes this text a link (like FigJam).
+        const url = linkFromText(pasted);
+        if (url && this.textId)
+          document.dispatchEvent(
+            new CustomEvent<LinkPasteDetail>(LINK_PASTE_EVENT, { detail: { textId: this.textId, url } }),
+          );
+        break;
+      }
       case "insertText":
       case "insertReplacementText":
-      case "insertFromPaste":
       case "insertFromDrop":
       case "insertFromYank":
         this.replace(a, b, text());

@@ -55,6 +55,7 @@ import { useSmoothWheelZoom } from "./smoothZoom";
 import { ZoomControls, zoomBy, zoomTo, zoomToFit } from "./ZoomControls";
 import { setThemeChoice, THEME_CHOICES, useTheme } from "../../theme";
 import { setInkLookup } from "./darkInk";
+import { useLinks } from "./links";
 import "./board.css";
 
 export type BoardInfo = { id: string; name: string; parentId: string | null; modifiedTime: string };
@@ -734,6 +735,7 @@ export default function BoardView({ board, location, hasThumbnail, content, imag
   useAutoStyles(api);
   useStampNewImages(api, () => stored.current.values());
   useSmoothWheelZoom(api, pageEl);
+  useLinks(api); // pasted web addresses become links; click opens, Ctrl+click edits
 
   // Dark mode colors: text needs to know whether its shape is a sticky note.
   useEffect(() => {
@@ -824,6 +826,7 @@ const SHORTCUTS: [string, string][] = [
   ["Connector", "X"],
   ["Line", "L"],
   ["Text", "T"],
+  ["Open a link / edit its text", "Click / Ctrl+click"],
   ["Section", "Shift+S"],
   ["Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z"],
   ["Duplicate", "Ctrl+D"],

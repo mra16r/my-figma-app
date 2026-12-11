@@ -85,7 +85,7 @@ function insidePolygon(p: Point, pts: Point[]): boolean {
   return inside;
 }
 
-function hits(el: ExcalidrawElement, p: Point, tol: number): boolean {
+export function hits(el: ExcalidrawElement, p: Point, tol: number): boolean {
   if (isLinear(el) && "points" in el) {
     const pts = el.points.map(([x, y]) => ({ x: el.x + x, y: el.y + y }));
     const reach = tol + el.strokeWidth / 2;
@@ -119,7 +119,7 @@ function hits(el: ExcalidrawElement, p: Point, tol: number): boolean {
 }
 
 /** Topmost element under the pointer (shapes before sections). */
-function elementAt(elements: readonly ExcalidrawElement[], p: Point, zoom: number): ExcalidrawElement | null {
+export function elementAt(elements: readonly ExcalidrawElement[], p: Point, zoom: number): ExcalidrawElement | null {
   const tol = 4 / zoom;
   const frames: ExcalidrawElement[] = [];
   for (let i = elements.length - 1; i >= 0; i--) {

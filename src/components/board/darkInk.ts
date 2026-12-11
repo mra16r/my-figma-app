@@ -20,6 +20,16 @@ export function setInkLookup(fn: Lookup | null): void {
   lookup = fn;
 }
 
+/** An element on the board by id (also used to tell whether a text's shape is a link). */
+export const elementById = (id: string): ExcalidrawElement | undefined => lookup?.(id);
+
+let redraws = 0;
+
+/** Has Excalidraw draw every shape and text again (e.g. a text whose shape became a link). */
+export function redrawAll(): void {
+  redraws++;
+}
+
 export const isDarkBoard = () => document.documentElement.dataset.theme === "dark";
 
 let probe: CanvasRenderingContext2D | null = null;
@@ -121,4 +131,4 @@ const hooks = globalThis as unknown as {
 };
 hooks.__mfaInk = inkElement;
 // Shapes Excalidraw keeps ready to draw are redone when this changes.
-hooks.__mfaInkKey = () => (isDarkBoard() ? "dark" : "light");
+hooks.__mfaInkKey = () => `${isDarkBoard() ? "dark" : "light"}${redraws || ""}`;

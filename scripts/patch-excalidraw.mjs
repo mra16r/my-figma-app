@@ -33,6 +33,14 @@
 //     section itself.
 // 16. The selection box picks everything it touches, like Figma (sections still
 //     need to be fully inside it).
+// 17. Links like FigJam (src/components/board/links.ts): pasted text is handed to
+//     __mfaPastedText before it goes on the board (a web address becomes a link,
+//     never an embedded page), and text shown as a link (__mfaLinkText) gets no
+//     little link button in the corner, so clicking its words reaches the app.
+// 18. Images keep their original file and size: Excalidraw no longer shrinks them
+//     to 1440px or re-saves them on the way in, places them at their real pixel
+//     size (not at most half the window's height), and takes files up to 50 MB
+//     (was 4 MB).
 // Each change is an exact text replacement; if Excalidraw changes, this stops
 // with a clear message instead of silently doing nothing. Changes already in
 // place are skipped, so new ones can be added to an installed copy.
@@ -116,6 +124,13 @@ const INK_KEY_PROD = '__key=n?.isExporting?"x":globalThis.__mfaInkKey?.()??"",__
 const INK_KEY_DEV =
   '__key = renderConfig?.isExporting ? "x" : globalThis.__mfaInkKey?.() ?? "", __keys = _ShapeCache.__keys || (_ShapeCache.__keys = new WeakMap())';
 
+// 18. Images: the biggest file Excalidraw takes, and its insert step without the
+//     shrink-and-re-save (the size check stays).
+const MAX_IMAGE_MB = 50;
+const RESIZE_ON_INSERT_DEV =
+  '      if (!existingFileData?.dataURL) {\n        try {\n          imageFile = await resizeImageFile(imageFile, {\n            maxWidthOrHeight: DEFAULT_MAX_IMAGE_WIDTH_OR_HEIGHT\n          });\n        } catch (error) {\n          console.error(\n            "Error trying to resizing image file on insertion",\n            error\n          );\n        }\n        if (imageFile.size > MAX_ALLOWED_FILE_BYTES) {';
+const KEEP_ORIGINAL_DEV = "      if (!existingFileData?.dataURL) {\n        if (imageFile.size > MAX_ALLOWED_FILE_BYTES) {";
+
 const patches = [
   {
     file: "dist/prod/chunk-K2UTITRG.js",
@@ -186,6 +201,15 @@ const patches = [
         'return c.locked===!1&&c.type!=="selection"&&!Ne(c)&&o<=l&&i<=U&&a>=p&&s>=m})',
         `return c.locked===!1&&c.type!=="selection"&&!Ne(c)&&(${BOX_TOUCH("__t", "c", "[o,i,a,s]")}??(o<=l&&i<=U&&a>=p&&s>=m))})`,
       ],
+      [
+        "BO=(e,t,n,[r,o],i)=>!e.link||n.selectedElementIds[e.id]?!1:",
+        "BO=(e,t,n,[r,o],i)=>!e.link||n.selectedElementIds[e.id]||globalThis.__mfaLinkText?.(e,t)?!1:",
+      ],
+      [
+        "sp=(e,t,n,r)=>{if(e.link&&!n.selectedElementIds[e.id]){",
+        "sp=(e,t,n,r)=>{if(e.link&&!n.selectedElementIds[e.id]&&!globalThis.__mfaLinkText?.(e,r)){",
+      ],
+      ["OE=1440,AE=4*1024*1024,", `OE=1440,AE=${MAX_IMAGE_MB}*1024*1024,`],
     ],
   },
   {
@@ -222,6 +246,19 @@ const patches = [
       [
         "zE(p,this.state.selectionElement,this.scene.getNonDeletedElementsMap(),!1)",
         "zE(p,this.state.selectionElement,this.scene.getNonDeletedElementsMap(),!1,!0)",
+      ],
+      ["if(!Rd&&p.length>0&&p.length===d.length)", "if(!globalThis.__mfaPastedText&&!Rd&&p.length>0&&p.length===d.length)"],
+      [
+        "f.length!==0&&(this.scene.insertElements(f),",
+        "f.length!==0&&(globalThis.__mfaPastedText?.(f,r),this.scene.insertElements(f),",
+      ],
+      [
+        'if(!this.files[a]?.dataURL){try{t=await wa(t,{maxWidthOrHeight:Lh})}catch(m){console.error("Error trying to resizing image file on insertion",m)}if(t.size>Zd)',
+        "if(!this.files[a]?.dataURL){if(t.size>Zd)",
+      ],
+      [
+        "l=Math.min(n.naturalHeight,a),s=l*(n.naturalWidth/n.naturalHeight)",
+        "l=n.naturalHeight,s=l*(n.naturalWidth/n.naturalHeight)",
       ],
     ],
   },
@@ -315,6 +352,15 @@ const patches = [
         '    return element.locked === false && element.type !== "selection" && !isBoundToContainer(element) && selectionX1 <= elementX1 && selectionY1 <= elementY1 && selectionX2 >= elementX2 && selectionY2 >= elementY2;',
         `    return element.locked === false && element.type !== "selection" && !isBoundToContainer(element) && (${BOX_TOUCH("__touch", "element", "[selectionX1, selectionY1, selectionX2, selectionY2]")} ?? (selectionX1 <= elementX1 && selectionY1 <= elementY1 && selectionX2 >= elementX2 && selectionY2 >= elementY2));`,
       ],
+      [
+        "var isPointHittingLink = (element, elementsMap, appState, [x, y], isMobile) => {\n  if (!element.link || appState.selectedElementIds[element.id]) {",
+        "var isPointHittingLink = (element, elementsMap, appState, [x, y], isMobile) => {\n  if (!element.link || appState.selectedElementIds[element.id] || globalThis.__mfaLinkText?.(element, elementsMap)) {",
+      ],
+      [
+        "var renderLinkIcon = (element, context, appState, elementsMap) => {\n  if (element.link && !appState.selectedElementIds[element.id]) {",
+        "var renderLinkIcon = (element, context, appState, elementsMap) => {\n  if (element.link && !appState.selectedElementIds[element.id] && !globalThis.__mfaLinkText?.(element, elementsMap)) {",
+      ],
+      ["var MAX_ALLOWED_FILE_BYTES = 4 * 1024 * 1024;", `var MAX_ALLOWED_FILE_BYTES = ${MAX_IMAGE_MB} * 1024 * 1024;`],
     ],
   },
   {
@@ -357,6 +403,19 @@ const patches = [
       [
         "this.state.selectionElement ? getElementsWithinSelection(\n            elements,\n            this.state.selectionElement,\n            this.scene.getNonDeletedElementsMap(),\n            false\n          )",
         "this.state.selectionElement ? getElementsWithinSelection(\n            elements,\n            this.state.selectionElement,\n            this.scene.getNonDeletedElementsMap(),\n            false,\n            true\n          )",
+      ],
+      [
+        "if (!IS_PLAIN_PASTE && embbeddableUrls.length > 0 &&",
+        "if (!globalThis.__mfaPastedText && !IS_PLAIN_PASTE && embbeddableUrls.length > 0 &&",
+      ],
+      [
+        "    this.scene.insertElements(textElements);\n    this.setState({\n      selectedElementIds: makeNextSelectedElementIds(\n        Object.fromEntries(textElements.map((el) => [el.id, true])),",
+        "    globalThis.__mfaPastedText?.(textElements, isPlainPaste);\n    this.scene.insertElements(textElements);\n    this.setState({\n      selectedElementIds: makeNextSelectedElementIds(\n        Object.fromEntries(textElements.map((el) => [el.id, true])),",
+      ],
+      [RESIZE_ON_INSERT_DEV, KEEP_ORIGINAL_DEV],
+      [
+        "        const height = Math.min(image.naturalHeight, maxHeight);",
+        "        const height = image.naturalHeight;",
       ],
     ],
   },

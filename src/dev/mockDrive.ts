@@ -119,6 +119,23 @@ async function parseMultipart(body: Blob, contentType: string) {
   return { metadata, content: new Blob([bytes.slice(contentStart, contentEnd)], { type: metadata.mimeType }) };
 }
 
+/** Resumable uploads started but not yet sent: upload id → metadata. */
+const pendingUploads = new Map<string, Partial<MockFile>>();
+
+async function addFile(metadata: Partial<MockFile>, content: Blob): Promise<MockFile> {
+  const f = {
+    id: newId(),
+    createdTime: now(),
+    modifiedTime: now(),
+    trashed: false,
+    ...metadata,
+    content: await toDataUrl(content),
+  } as MockFile;
+  files.set(f.id, f);
+  persist();
+  return f;
+}
+
 async function handle(url: URL, init: RequestInit, realFetch: typeof fetch): Promise<Response> {
   const method = (init.method ?? "GET").toUpperCase();
   const path = url.pathname;
@@ -145,20 +162,27 @@ async function handle(url: URL, init: RequestInit, realFetch: typeof fetch): Pro
     return json(meta(f));
   }
 
+  // Resumable upload (large files): the metadata, then the content at the address given back.
+  if (path === "/upload/drive/v3/files" && method === "POST" && url.searchParams.get("uploadType") === "resumable") {
+    const uploadId = newId();
+    pendingUploads.set(uploadId, JSON.parse(init.body as string));
+    const session = new URL(url);
+    session.searchParams.set("upload_id", uploadId);
+    return new Response(null, { status: 200, headers: { Location: session.href } });
+  }
+  if (path === "/upload/drive/v3/files" && method === "PUT") {
+    const uploadId = url.searchParams.get("upload_id") ?? "";
+    const metadata = pendingUploads.get(uploadId);
+    if (!metadata) return notFound();
+    pendingUploads.delete(uploadId);
+    const body = init.body instanceof Blob ? init.body : new Blob([init.body as string], { type: metadata.mimeType });
+    return json(meta(await addFile(metadata, body)));
+  }
+
   if (path === "/upload/drive/v3/files" && method === "POST") {
     const headers = new Headers(init.headers);
     const { metadata, content } = await parseMultipart(init.body as Blob, headers.get("Content-Type") ?? "");
-    const f: MockFile = {
-      id: newId(),
-      createdTime: now(),
-      modifiedTime: now(),
-      trashed: false,
-      ...metadata,
-      content: await toDataUrl(content),
-    };
-    files.set(f.id, f);
-    persist();
-    return json(meta(f));
+    return json(meta(await addFile(metadata, content)));
   }
 
   const f = files.get(fileId);
