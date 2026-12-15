@@ -1423,6 +1423,44 @@ mfa-rich-text > div {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Text file reader ---- */
+.fx-reader {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  max-height: min(760px, calc(100vh - 32px));
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.fx-reader h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fx-reader-text {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+  border-top: 1px solid var(--fx-line);
+  color: var(--fx-text);
+  font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  user-select: text;
+  cursor: text;
+  outline: none;
+}
+
+.fx-reader-empty {
+  color: var(--fx-muted);
+  font-family: var(--fx-font);
+}
+
 /* ---- Phone width ---- */
 @media (max-width: 640px) {
   .fx-save {

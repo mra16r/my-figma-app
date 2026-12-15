@@ -52,6 +52,7 @@ import {
   toggleBullets,
   withoutSizes,
 } from "./richText";
+import { openTextFile, textFileOf } from "./textFiles";
 import { INTER_FONT, placeLabel, type TextLike } from "./textLayout";
 import { SHAPE_ICONS } from "./Toolbar";
 
@@ -101,10 +102,11 @@ const ALIGNS = [
   { label: "Right", value: "right" as const },
 ];
 
-type Kind = "sticky" | "shape" | "text" | "line" | "pen" | "image" | "section" | "other";
+type Kind = "sticky" | "file" | "shape" | "text" | "line" | "pen" | "image" | "section" | "other";
 
 function kindOf(el: ExcalidrawElement): Kind {
   if (el.customData?.kind === "sticky") return "sticky";
+  if (textFileOf(el)) return "file";
   if (shapeOf(el)) return "shape";
   switch (el.type) {
     case "text":
@@ -341,6 +343,13 @@ export function SelectionToolbar({ api, boardName }: { api: ExcalidrawImperative
         custom={false}
         onPick={(c) => update(api, () => ({ backgroundColor: c }))}
       />,
+    ]);
+  } else if (only("file") && selected.length === 1) {
+    // A text file's card: nothing to style, it just opens (like a double click).
+    groups.push([
+      <StButton key="open" label="Open text file" tip="Open (double-click)" onClick={() => openTextFile(first.id)}>
+        <span className="fx-st-text">Open</span>
+      </StButton>,
     ]);
   } else if (only("text")) {
     groups.push([

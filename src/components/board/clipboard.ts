@@ -7,6 +7,7 @@
 
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import { BOLD, charFlags, STRIKE } from "./richText";
+import { textFileOf } from "./textFiles";
 
 /** Attribute on an empty <span> in the copied HTML holding the board data (Excalidraw's clipboard JSON). */
 const DATA_ATTR = "data-mfa-board";
@@ -58,12 +59,15 @@ function paragraphHtml(text: string, flags: number[] | undefined): string {
  */
 function copiedText(elements: readonly ExcalidrawElement[]): { plain: string; html: string } {
   const texts = readingOrder(elements);
-  const paras = texts.map((t) => t.originalText.split("\n"));
+  // A text file's card gives the whole file, not the few lines shown on it.
+  const byId = new Map(elements.map((el) => [el.id, el]));
+  const files = texts.map((t) => textFileOf(t.containerId ? byId.get(t.containerId) : undefined));
+  const paras = texts.map((t, i) => (files[i]?.text ?? t.originalText).split("\n"));
   const spaced = paras.some((p) => p.length > 1);
   const plain = paras.map((p) => p.join("\n")).join(spaced ? "\n\n" : "\n");
   const html = texts
     .map((t, i) => {
-      const flags = charFlags(t);
+      const flags = files[i] ? null : charFlags(t);
       return paras[i].map((p, k) => `<p>${paragraphHtml(p, flags?.[k])}</p>`).join("");
     })
     .join(spaced ? "<p><br></p>" : "");

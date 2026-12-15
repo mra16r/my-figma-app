@@ -88,7 +88,7 @@ export function activeShape(api: ExcalidrawImperativeAPI): ShapeKind | null {
 
 /** What a selected element is, in tray terms (null for anything else). */
 export function shapeOf(el: ExcalidrawElement): ShapeKind | null {
-  if (el.customData?.kind === "sticky") return null;
+  if (el.customData?.kind === "sticky" || el.customData?.kind === "textfile") return null;
   if (el.type === "rectangle") return el.roundness ? "rounded" : "square";
   if (el.type === "ellipse") return "circle";
   if (el.type === "diamond") return "diamond";

@@ -29,6 +29,7 @@
 //     in, which paste reads first (__mfaPasteData).
 // 14. Dropping several images places them all (__mfaDropImages, see
 //     src/components/board/imageDrop.ts); Excalidraw only takes the first file.
+//     The same hook turns dropped .txt files into cards (textFiles.tsx).
 // 15. Clicking inside a section picks what's there (an image, a shape) before the
 //     section itself.
 // 16. The selection box picks everything it touches, like Figma (sections still

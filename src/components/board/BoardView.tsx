@@ -39,12 +39,13 @@ import { useAutoStyles } from "./autoStyle";
 import { CanvasOverlay, STICKY_SIZE, useArrowCursor, useDotGrid } from "./CanvasFeel";
 import "./boxSelect"; // the selection box picks what it touches
 import "./clipboard"; // copy gives the real text
-import "./imageDrop"; // dropping several images places them all
+import "./imageDrop"; // dropping several images places them all, .txt files become cards
 import { SectionLayer, withSectionBackgrounds } from "./SectionLayer";
 import { FilePanel, type PageMeta } from "./FilePanel";
 import { download, ImageInfo, useStampNewImages } from "./imageInfo";
 import type { MenuEntry } from "./Menu";
 import { SelectionToolbar } from "./SelectionToolbar";
+import { TextFileReader, textFileReaderOpen } from "./textFiles";
 import { INTER_FONT } from "./textLayout";
 import { makeTriangle, selectShape } from "./shapes";
 import { selectTool, Toolbar } from "./Toolbar";
@@ -699,6 +700,7 @@ export default function BoardView({ board, location, hasThumbnail, content, imag
   useEffect(() => {
     if (!api) return;
     const onKey = (e: KeyboardEvent) => {
+      if (textFileReaderOpen()) return; // keys go to the open text file
       const target = e.target instanceof Element ? e.target : null; // can be the page itself
       if (target?.closest("input, textarea, [contenteditable='true']")) return;
       if (api.getAppState().editingTextElement) return;
@@ -808,6 +810,7 @@ export default function BoardView({ board, location, hasThumbnail, content, imag
           <SelectionToolbar api={api} boardName={name} />
           <Tooltips />
           {showHelp && <ShortcutsDialog onClose={() => setShowHelp(false)} />}
+          <TextFileReader api={api} />
         </div>
       )}
     </div>
@@ -827,6 +830,7 @@ const SHORTCUTS: [string, string][] = [
   ["Line", "L"],
   ["Text", "T"],
   ["Open a link / edit its text", "Click / Ctrl+click"],
+  ["Open a dropped text file", "Double-click"],
   ["Section", "Shift+S"],
   ["Undo / Redo", "Ctrl+Z / Ctrl+Shift+Z"],
   ["Duplicate", "Ctrl+D"],
